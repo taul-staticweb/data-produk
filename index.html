@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#15803d" />
+  <title>Cek &amp; Update Produk — Toko Mono Langgeng</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Library ringan pemindai barcode kamera HP -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+</head>
+<body>
+
+  <!-- LAYAR KUNCI PIN -->
+  <div id="pin-screen" class="pin-screen">
+    <div class="pin-card">
+      <h1>Toko Mono Langgeng</h1>
+      <p class="pin-subtitle">Masukkan PIN untuk memuat data produk</p>
+      <form id="pin-form" class="pin-form">
+        <input
+          type="password"
+          id="pin-input"
+          inputmode="text"
+          autocomplete="off"
+          placeholder="Masukkan PIN"
+          maxlength="32"
+          required
+        />
+        <p id="pin-error" class="error-text hidden"></p>
+        <button type="submit" id="btn-login" class="btn btn-primary btn-block">
+          Muat Data Produk
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="app-shell" class="app-shell hidden">
+
+    <!-- HEADER STICKY + SEARCH BAR -->
+    <header class="sticky-top">
+      <div class="top-bar">
+        <div class="top-title">
+          <h1>Stok Produk Toko</h1>
+          <span id="total-count-label" class="count-meta">Memuat...</span>
+        </div>
+        <div class="top-actions">
+          <button type="button" id="btn-export-csv" class="btn-outline-light" title="Download CSV format Aronium">
+            CSV
+          </button>
+          <button type="button" id="btn-refresh" class="icon-btn" title="Muat ulang dari Sheets" aria-label="Muat ulang">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- SEARCH BAR + TOMBOL SCAN + IKON TAMBAH -->
+      <div class="search-toolbar">
+        <div class="search-input-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Ketik nama barang / scan barcode..."
+            autocomplete="off"
+          />
+          <button type="button" id="btn-scan-camera" class="btn-inline-scan" title="Scan dengan Kamera HP" aria-label="Scan Kamera">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+              <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+              <line x1="7" y1="12" x2="17" y2="12"></line>
+            </svg>
+          </button>
+        </div>
+        <button type="button" id="btn-add-product" class="btn-add-icon" title="Tambah Produk Baru" aria-label="Tambah Produk Baru">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- FILTER CHIPS -->
+      <div class="filter-chips">
+        <button type="button" class="chip active" data-filter="all">Semua (<span id="cnt-all">0</span>)</button>
+        <button type="button" class="chip" data-filter="no-barcode">Belum Ada Barcode (<span id="cnt-nobc">0</span>)</button>
+        <button type="button" class="chip" data-filter="draft">Draft (<span id="cnt-draft">0</span>)</button>
+      </div>
+    </header>
+
+    <!-- DAFTAR PRODUK -->
+    <main class="main-content">
+      <div id="product-list" class="product-list"></div>
+      <div id="load-more-wrap" class="load-more-wrap hidden">
+        <button type="button" id="btn-load-more" class="btn-secondary">Tampilkan lebih banyak</button>
+      </div>
+    </main>
+
+    <!-- FLOATING DRAFT BAR (MUNCUL SAAT ADA PERUBAHAN BELUM DI-UPLOAD) -->
+    <div id="draft-bar" class="draft-bar hidden">
+      <div class="draft-info">
+        <strong id="draft-count-text">0 perubahan</strong>
+        <span>Tersimpan di HP, belum di-upload</span>
+      </div>
+      <button type="button" id="btn-upload-batch" class="btn-upload">
+        Upload Data
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL FORM TAMBAH / EDIT PRODUK -->
+  <div id="modal-product" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-product-title">Tambah Produk Baru</h3>
+          <span id="modal-product-sku-label" class="modal-sub"></span>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="modal-product">&times;</button>
+      </div>
+
+      <form id="form-product" class="app-form">
+        <div class="form-group">
+          <label for="prod-name">Nama Barang <span class="req">*</span></label>
+          <input type="text" id="prod-name" placeholder="Contoh: Indomie Goreng Spesial" required />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="prod-price">Harga Jual (Rp) <span class="req">*</span></label>
+            <input type="text" id="prod-price" class="rupiah-input" inputmode="numeric" placeholder="0" required />
+          </div>
+          <div class="form-group">
+            <label for="prod-cost">Harga Modal / Beli</label>
+            <input type="text" id="prod-cost" class="rupiah-input" inputmode="numeric" placeholder="Opsional" />
+          </div>
+        </div>
+
+        <div class="markup-preview-row">
+          <span>Estimasi Markup: <strong id="prod-markup-preview">0%</strong></span>
+          <span>Laba: <strong id="prod-profit-preview">Rp 0</strong></span>
+        </div>
+
+        <div class="form-group">
+          <label for="prod-barcode">Barcode (Opsional)</label>
+          <div class="input-with-btn">
+            <input type="text" id="prod-barcode" inputmode="numeric" placeholder="Scan atau ketik kode barcode" />
+            <button type="button" id="btn-scan-in-form" class="btn-scan-small">Scan</button>
+          </div>
+          <p id="barcode-dup-warning" class="warning-text hidden"></p>
+        </div>
+
+        <div class="form-group autocomplete-wrap">
+          <label for="prod-group">Kategori / ProductGroup (Opsional)</label>
+          <input type="text" id="prod-group" placeholder="Ketik kategori (muncul saran otomatis)" autocomplete="off" />
+          <div id="prod-group-dropdown" class="autocomplete-dropdown hidden"></div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group autocomplete-wrap">
+            <label for="prod-unit">Satuan (Opsional)</label>
+            <input type="text" id="prod-unit" placeholder="Pcs / Pack / Kg" autocomplete="off" />
+            <div id="prod-unit-dropdown" class="autocomplete-dropdown hidden"></div>
+          </div>
+          <div class="form-group">
+            <label for="prod-qty">Stok Saat Ini</label>
+            <input type="number" id="prod-qty" inputmode="numeric" placeholder="Opsional" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="prod-supplier">Supplier (Opsional)</label>
+            <input type="text" id="prod-supplier" placeholder="Nama supplier" />
+          </div>
+          <div class="form-group">
+            <label for="prod-sku">SKU (Otomatis)</label>
+            <input type="text" id="prod-sku" placeholder="Auto" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="prod-desc">Keterangan / Catatan</label>
+          <input type="text" id="prod-desc" placeholder="Catatan tambahan (opsional)" />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="btn-save-draft">
+          Simpan ke Draft HP
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL KAMERA SCANNER -->
+  <div id="modal-scanner" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Scan Barcode</h3>
+          <span class="modal-sub">Arahkan kamera ke barcode kemasan</span>
+        </div>
+        <button type="button" class="modal-close" id="btn-close-scanner">&times;</button>
+      </div>
+      <div id="qr-reader" class="qr-reader-box"></div>
+      <p id="scanner-status" class="scanner-status">Menyiapkan kamera...</p>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
