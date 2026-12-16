@@ -2,7 +2,7 @@
 // KONFIGURASI API GOOGLE APPS SCRIPT (PRODUCTS)
 // Tempelkan URL Web App dari Products_Code.gs di bawah ini:
 // ========================================================
-const API_URL = "https://script.google.com/macros/s/AKfycbworZt9rgbxprfVa2_-Ka7HZgUAYmFGHDH6vMJKtrkGnsbNVINQR41fx26rPjWSSKUQ/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbzmD7dt0F6nzQA7tsLDDLgWYgqQ_hL57u7E8bKHe93_cNVj7rWX7zXpN8tOJPCC3EI1/exec";
 
 const STORAGE_PIN_KEY = "tml_prod_pin";
 const STORAGE_PRODUCTS_KEY = "tml_prod_cache";
