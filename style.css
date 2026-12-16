@@ -699,3 +699,32 @@ body {
 .toast.toast-error {
   background: var(--danger);
 }
+
+.btn-copy-card {
+  background: #f8fafc;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.btn-copy-card svg {
+  width: 15px;
+  height: 15px;
+}
+
+.btn-copy-card:hover {
+  color: var(--green-800);
+  border-color: var(--border-green);
+  background: var(--green-50);
+}
+
+.btn-danger-outline {
+  background: #fff5f5;
+  color: var(--danger);
+  border: 1px solid #fecaca;
+}
