@@ -448,7 +448,7 @@ function saveProductToDraft(e) {
   }
 
   const cost = parseRupiah(document.getElementById("prod-cost").value);
-  const markup = cost > 0 ? Number((((price - cost) / cost) * 100).toFixed(4)) : 0;
+  const markup = cost > 0 ? Number((((price - cost) / cost) * 100).toFixed(4)) : price;
   const barcode = document.getElementById("prod-barcode").value.trim();
   const sku = document.getElementById("prod-sku").value.trim() || getNextSku();
 
@@ -460,8 +460,8 @@ function saveProductToDraft(e) {
     SKU: sku,
     Barcode: barcode,
     MeasurementUnit: document.getElementById("prod-unit").value.trim(),
-    Cost: cost > 0 ? cost : "",
-    Markup: cost > 0 ? markup : (existing ? existing.Markup : ""),
+    Cost: cost > 0 ? cost : 0,
+    Markup: markup,
     Price: price,
     Tax: existing ? existing.Tax : "",
     IsTaxInclusivePrice: existing ? existing.IsTaxInclusivePrice : "1",
@@ -683,7 +683,22 @@ function exportAroniumCsv() {
 
   state.products.forEach((p) => {
     const line = ARONIUM_HEADERS.map((col) => {
-      const val = String(p[col] ?? "").replace(/"/g, '""');
+      let raw = p[col] ?? "";
+      if (col === "Cost" || col === "Markup" || col === "Price") {
+        let s = String(raw).trim().replace(",", ".");
+        let num = Number(s);
+        if (s === "" || isNaN(num)) {
+          if (col === "Markup") {
+            const c = Number(String(p.Cost ?? "0").replace(",", ".")) || 0;
+            const pr = Number(String(p.Price ?? "0").replace(",", ".")) || 0;
+            num = c > 0 ? Number((((pr - c) / c) * 100).toFixed(4)) : pr;
+          } else {
+            num = 0;
+          }
+        }
+        raw = String(num);
+      }
+      const val = String(raw).replace(/"/g, '""');
       return /[",\n]/.test(val) ? `"${val}"` : val;
     }).join(",");
     rows.push(line);
@@ -720,9 +735,11 @@ function getNextSku() {
 function updateMarkupPreview() {
   const price = parseRupiah(document.getElementById("prod-price").value);
   const cost = parseRupiah(document.getElementById("prod-cost").value);
-  const profit = cost > 0 ? price - cost : 0;
-  const markup = cost > 0 ? ((profit / cost) * 100).toFixed(1) : "0";
-  document.getElementById("prod-markup-preview").textContent = `${markup}%`;
+  const profit = price - cost;
+  const markupText = cost > 0
+    ? `${((profit / cost) * 100).toFixed(1)}%`
+    : `${price}`;
+  document.getElementById("prod-markup-preview").textContent = markupText;
   document.getElementById("prod-profit-preview").textContent = formatRp(profit);
 }
 
