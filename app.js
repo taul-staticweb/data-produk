@@ -2,7 +2,7 @@
 // KONFIGURASI API GOOGLE APPS SCRIPT (PRODUCTS)
 // Tempelkan URL Web App dari Products_Code.gs di bawah ini:
 // ========================================================
-const API_URL = "https://script.google.com/macros/s/AKfycbzmD7dt0F6nzQA7tsLDDLgWYgqQ_hL57u7E8bKHe93_cNVj7rWX7zXpN8tOJPCC3EI1/exec";
+const API_URL = "TEMPEL_URL_WEB_APP_PRODUCTS_DI_SINI";
 
 const STORAGE_PIN_KEY = "tml_prod_pin";
 const STORAGE_PRODUCTS_KEY = "tml_prod_cache";
@@ -100,6 +100,7 @@ function bindEvents() {
     btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
   });
   document.getElementById("form-product").addEventListener("submit", saveProductToDraft);
+  document.getElementById("btn-delete-product").addEventListener("click", deleteProductToDraft);
 
   // Format rupiah & auto-hitung markup
   document.addEventListener("input", (e) => {
@@ -232,7 +233,9 @@ function persistDrafts() {
 function applyDraftsOntoProducts() {
   Object.entries(state.drafts).forEach(([key, draft]) => {
     const idx = state.products.findIndex((p) => p._key === key);
-    if (idx >= 0) {
+    if (draft.type === "delete") {
+      if (idx >= 0) state.products.splice(idx, 1);
+    } else if (idx >= 0) {
       state.products[idx] = { ...draft.data, _key: key, _isDraft: true };
     } else if (draft.type === "create") {
       state.products.unshift({ ...draft.data, _key: key, _isDraft: true });
@@ -372,6 +375,12 @@ function renderProductList() {
           </div>
           <div class="action-btns">
             ${!hasBc ? `<button type="button" class="btn-quick-scan" onclick="startQuickLinkBarcode('${escapeHtml(p._key)}')">Scan Barcode</button>` : ""}
+            <button type="button" class="btn-copy-card" title="Salin data produk" aria-label="Salin data produk" onclick="copyProductToAdd('${escapeHtml(p._key)}')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+            </button>
             <button type="button" class="btn-edit-card" onclick="openEditModal('${escapeHtml(p._key)}')">Edit</button>
           </div>
         </div>
@@ -397,7 +406,8 @@ window.openAddWithPrefill = function(text) {
 
 function openAddModal(prefill = {}) {
   state.editingKey = null;
-  document.getElementById("modal-product-title").textContent = "Tambah Produk Baru";
+  document.getElementById("modal-product-title").textContent = prefill._isCopy ? "Salin ke Produk Baru" : "Tambah Produk Baru";
+  document.getElementById("btn-delete-product").classList.add("hidden");
   document.getElementById("form-product").reset();
 
   const nextSku = getNextSku();
@@ -406,12 +416,29 @@ function openAddModal(prefill = {}) {
 
   if (prefill.Name) document.getElementById("prod-name").value = prefill.Name;
   if (prefill.Barcode) document.getElementById("prod-barcode").value = prefill.Barcode;
+  if (prefill.Price) document.getElementById("prod-price").value = formatNumberOnly(parseNumber(prefill.Price));
+  if (prefill.Cost && parseNumber(prefill.Cost) > 0) document.getElementById("prod-cost").value = formatNumberOnly(parseNumber(prefill.Cost));
+  if (prefill.ProductGroup) document.getElementById("prod-group").value = prefill.ProductGroup;
+  if (prefill.MeasurementUnit) document.getElementById("prod-unit").value = prefill.MeasurementUnit;
+  if (prefill.Quantity !== undefined && prefill.Quantity !== "") document.getElementById("prod-qty").value = prefill.Quantity;
+  if (prefill.Supplier) document.getElementById("prod-supplier").value = prefill.Supplier;
+  if (prefill.Description) document.getElementById("prod-desc").value = prefill.Description;
 
   updateMarkupPreview();
   checkDuplicateBarcodeInForm();
   openModal("modal-product");
-  if (!prefill.Name) document.getElementById("prod-name").focus();
+  if (!prefill.Name || prefill._isCopy) document.getElementById("prod-name").focus();
 }
+
+window.copyProductToAdd = function(key) {
+  const prod = state.products.find((p) => p._key === key);
+  if (!prod) return;
+  openAddModal({
+    ...prod,
+    Barcode: "", // Kosongkan barcode agar siap scan varian baru
+    _isCopy: true
+  });
+};
 
 window.openEditModal = function(key) {
   const prod = state.products.find((p) => p._key === key);
@@ -419,6 +446,7 @@ window.openEditModal = function(key) {
 
   state.editingKey = key;
   document.getElementById("modal-product-title").textContent = "Edit Produk";
+  document.getElementById("btn-delete-product").classList.remove("hidden");
   document.getElementById("modal-product-sku-label").textContent = prod.SKU ? `SKU: ${prod.SKU}` : "Tanpa SKU";
 
   document.getElementById("prod-name").value = prod.Name || "";
@@ -499,10 +527,42 @@ function saveProductToDraft(e) {
     state.products.unshift({ ...record, _key: newKey, _isDraft: true });
   }
 
+  if (!state.editingKey) {
+    document.getElementById("search-input").value = "";
+  }
   persistDrafts();
   closeModal("modal-product");
   renderAll();
   showToast("Disimpan ke draft HP.");
+}
+
+function deleteProductToDraft() {
+  if (!state.editingKey) return;
+  const prod = state.products.find((p) => p._key === state.editingKey);
+  if (!prod) return;
+
+  if (!confirm(`Hapus produk "${prod.Name}"?`)) return;
+
+  const existingDraft = state.drafts[state.editingKey];
+  if (existingDraft && existingDraft.type === "create") {
+    // Produk baru yang belum pernah di-upload ke Sheets -> hapus langsung dari draft
+    delete state.drafts[state.editingKey];
+  } else {
+    state.drafts[state.editingKey] = {
+      type: "delete",
+      origSku: existingDraft ? existingDraft.origSku : (prod.SKU || ""),
+      origName: existingDraft ? existingDraft.origName : (prod.Name || ""),
+      data: { Name: prod.Name }
+    };
+  }
+
+  const idx = state.products.findIndex((p) => p._key === state.editingKey);
+  if (idx >= 0) state.products.splice(idx, 1);
+
+  persistDrafts();
+  closeModal("modal-product");
+  renderAll();
+  showToast("Produk dihapus (masuk draft).");
 }
 
 function checkDuplicateBarcodeInForm() {
